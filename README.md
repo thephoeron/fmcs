@@ -1,5 +1,8 @@
 # FMCS
 
+[![Quicklisp](https://quickdocs.org/badge/fmcs.svg)](https://quickdocs.org/fmcs)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+
 This is the Flavors Meta-Class System (FMCS) for _Demonic Metaprogramming_ in Common Lisp, an alternative to CLOS+MOP. It has been restored from the [CMU AI Repository][CMUAIREPO], alongside Jürgen Walther's [BABYLON][] AI Workbench system, from which the sources were extracted.
 
 ## TODO
