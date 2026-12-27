@@ -66,6 +66,10 @@ A flavor is a class with slots and superclasses, and an instance acts on the mes
 (flavor-typep *logged* 'account)    ; => T
 ```
 
+## Documentation
+
+The [FMCS User Manual](https://thephoeron.github.io/fmcs/) has an overview, usage guides and an API reference with an entry for every exported symbol. Its sources are in [`docs/`](docs/index.md).
+
 ## TODO
 
 The following tasks are required to complete the restoration of FMCS:
@@ -74,22 +78,12 @@ The following tasks are required to complete the restoration of FMCS:
 - [x] Clean up original source-code
 - [x] Translate German comments to English
 - [ ] Restore and update original documentation
-- [ ] Generate API Documentation in Markdown format
+- [x] Generate API Documentation in Markdown format
 - [ ] Generate unit tests
 
 ## Demonic Metaprogramming
 
-TODO: give a brief overview of Demonic Metaprogramming, and how it differs from the MOP, covering the following topics:
-
-- Modelling software by Control Flow and Data Flow
-- SSA-Form and Phi-Functions as Nondeterminstic Choice
-- Angelic and Demonic Semantics of Nondeterministic Choice
-- Favoring Demonic Semantics for Metaprogramming
-- Demonic Nondeterminism over Unified Control/Data Flow Graph
-- Demon Methods versus Generic Functions
-- The Flavors System versus CLOS
-- The Flavors Meta-Class System (FMCS) versus the MOP
-- Demonic Semantics of Backquote Syntax in Macroexpansion
+Demonic metaprogramming treats every choice that a metaprogram leaves open, such as which flavors a mixin ends up in, as made by an opponent: the code has to be right whichever way it goes. The manual explains the idea in [What Is Demonic Metaprogramming?](docs/demonic-metaprogramming.md), and compares FMCS with CLOS and the MOP in [FMCS vs. CLOS+MOP](docs/fmcs-vs-clos-mop.md).
 
 ## SBCL Users
 
@@ -139,15 +133,15 @@ Including contributions by, and code based on the work of:
 - Eckehard Gross
 - Jürgen Kopp
 
-The usage guide in this README was written by Claude (Anthropic), orchestrated
-by ["the Phoeron" Colin J.E. Lupton][@thephoeron].
+The usage guide in this README and the manual in `docs/` were written by
+Claude (Anthropic), orchestrated by ["the Phoeron" Colin J.E. Lupton][@thephoeron].
 
 ## License
 
-Copyright &copy; 1984&ndash;2026, the Authors. Restrored from the CMU AI Repository and released under the MIT License. Please see the [LICENSE](LICENSE) file for details.
+Copyright &copy; 1984&ndash;2026, the Authors. Restored from the CMU AI Repository and released under the MIT License. Please see the [LICENSE](LICENSE) file for details.
 
 > **Restoration Note:** as explicitly noted in the original source-code, FMCS
-> was released by Jürgen Walthers under similar terms as the X Windows System,
+> was released by Jürgen Walther under similar terms as the X Windows System,
 > X11, and the MIT License is the closest modern, standardized FOSS equivalent.
 
 [BABYLON]: https://github.com/thephoeron/babylon
