@@ -16,13 +16,16 @@
 
 ;;;(export 'self)
 
-(defvar flavor-class nil)
+(defvar flavor-class nil
+  "The metaclass of flavors.")
 
 ;  -------------------------------------------------------------------
 ;   $send self is substituted by send-self
 ;  -------------------------------------------------------------------
 
 (defun subst-$send-self (form)
+  "Replace ($SEND SELF ...) by (SEND-SELF ...) everywhere in FORM, which is
+altered and returned."
   (cond ((atom form) form)
         ((eq (first form) '$send)
          (when (eq (second form) 'self)
@@ -41,6 +44,9 @@
                              (filter #'(lambda (expr)
                                          (declare (ignore expr))
                                          t)))
+  "Replace the elements of the lists in TREE that are keys in A_LIST, compared
+with TEST, by their values there.  Lists for which FILTER returns NIL are left
+alone, with all they hold.  TREE is altered and returned."
   (declare (list a_list))
   (cond ((atom tree) tree)
         ((funcall (the function filter) tree)
@@ -53,6 +59,8 @@
   tree)
 
 (defun COMPILE-SLOT-REFERENCES (slot-names lambda-body &optional (slot-access-fn 'get-slot))
+  "Replace the SLOT-NAMES in LAMBDA-BODY by calls of SLOT-ACCESS-FN with the
+quoted name, except in quoted data.  LAMBDA-BODY is altered and returned."
   ; (print "in compile-slot-ref.")
   (sublis-select  (mapcar #'(lambda (a_slot)
                               (cons a_slot (list slot-access-fn (list 'quote a_slot))))
@@ -69,10 +77,14 @@
 ;;; ------------------------------------------------------------------
 
 (defun GET-ALL-REQUIRED-SLOT-NAMES (class)
+  "The names that methods of CLASS can use for slots: those of its slots, and
+those it requires of the flavors that inherit from it."
   (append (mcs-slot-value class (index-of-all-slots))
           (slot-value class 'req-inst-vars)))
 
 (defun required-instance-variables (options)
+  "The names after :REQUIRED-INSTANCE-VARIABLES in OPTIONS, the options of a
+flavor."
   (dolist (option options)
     (if (and (consp option)
              (equal (car option) :required-instance-variables))
@@ -91,11 +103,14 @@
            :basic-init)))
 
 (defmethod (flavor-class :basic-init) ()
+  "Find the flavor's slots, which is enough to compile methods for it, and
+return it."
    (send-self :compute-cplist)
    (send-self :inherit-slots-with-defaults)
    self)
 
 (defmethod (flavor-class :init) (&rest inits)
+  "Make the flavor ready for instances and return it."
   (declare (ignore inits))
   (send-self :compute-slot-accessor-fn)
   (send-self :extend-subclasses-of-supers)
@@ -110,6 +125,12 @@
 ;;;(export 'def$flavor)
 (defmacro def$flavor (a_class a_list-of-instance-variables
                               a_list-of-superclasses &rest options)
+  "Define the flavor A_CLASS and make it the value of its name.  Each instance
+variable is NAME or (NAME DEFAULT), where DEFAULT is evaluated for each
+instance.  The one option is (:REQUIRED-INSTANCE-VARIABLES NAME...), which
+lets methods use names of slots that only the flavors inheriting from A_CLASS
+have.  Evaluating the definition of a flavor again redefines it, with its
+subclasses."
   `(progn
      (eval-when (:compile-toplevel)
        (defvar ,a_class)    ; to suppress compiler warnings
@@ -164,7 +185,8 @@
 ;;; be re-evaluated. Therefore, a corresponding warning is issued to the user!
 
 ;;;(export '*redefine-warnings*)
-(defvar *redefine-warnings* nil)
+(defvar *redefine-warnings* nil
+  "When true, redefining a flavor warns that its instances may be invalid.")
 
 (defun slot-access-method-p (method-fn)
   "True when METHOD-FN is one that FMCS made to read or set a slot."
@@ -189,6 +211,8 @@ that access slots, and the combinations of methods."
            old-methods))
 
 (defun redefine-class (old-class new-class)
+  "Make OLD-CLASS the flavor that NEW-CLASS is, but keep its identity and its
+methods.  Redefine its subclasses, and return it."
   (let ((old-supers (mcs-slot-value old-class (index-of-supers)))
         (old-methods (mcs-slot-value old-class (index-of-methods)))
         (old-subclasses (mcs-slot-value old-class (index-of-subclasses)))
@@ -204,11 +228,13 @@ that access slots, and the combinations of methods."
     old-class))
 
 (defun remove-subclass (class superclasses)
+  "Take CLASS off the lists of subclasses of SUPERCLASSES."
   (dolist (super superclasses)
     (setf (mcs-slot-value super (index-of-subclasses))
           (remove class (mcs-slot-value super (index-of-subclasses)) :test #'eq))))
 
 (defun redefine-subclasses (list-of-classes)
+  "Evaluate the definition of each flavor in LIST-OF-CLASSES again."
   (dolist (subclass list-of-classes)
     (eval
      `(def$flavor ,(slot-value subclass 'name)
@@ -220,6 +246,7 @@ that access slots, and the combinations of methods."
 
 ;;;(export 'def$frame)
 (defmacro def$frame (name instance-vars components &rest options)
+  "Define a flavor for a frame of BABYLON.  The same as DEF$FLAVOR."
   `(def$flavor ,name ,instance-vars ,components ,@options))
 
 ;;; ------------------------------------------------------------------
@@ -257,6 +284,10 @@ NIL when it reads one as ordinary calls of functions.")
 
 ;;;(export 'def$method)
 (defmacro def$method ((name . type&selector) varlist &rest body)
+  "Define the method of the flavor NAME for a message, a keyword that its
+qualifier, :BEFORE, :PRIMARY, :AFTER or :AROUND, can precede.  In BODY, SELF
+is the instance, and the name of a slot is the place of its value.  Return a
+string that names the method."
   (let ((new-body
          (compile-slot-references (get-all-required-slot-names (symbol-value name))
                                   (subst-$send-self (expand-quasiquotes body)))))
@@ -264,6 +295,8 @@ NIL when it reads one as ordinary calls of functions.")
 
 ;;;(export 'def$behavior)
 (defmacro def$behavior ((name . type&selector) varlist &rest body)
+  "Define a method as DEF$METHOD does, but leave the names of slots in BODY
+alone: use $SLOT there."
   (let ((new-body (subst-$send-self (expand-quasiquotes body))))
     `(defmethod (,name ,@type&selector) ,varlist ,@new-body)))
 
@@ -282,21 +315,24 @@ it, as they do, or NIL when there is none."
 
 ;;;(export 'trace$method)
 (defmacro trace$method ((flav-name selector))
-  "traces a method on *trace-output*"
+  "Print each call of the message SELECTOR on direct instances of the flavor
+FLAV-NAME to *TRACE-OUTPUT*.  Return true, or NIL when there is no method."
   `(mcs-trace ,flav-name ,selector))
 
 ;;;(export 'untrace$method)
 (defmacro untrace$method ((flav-name selector))
-  "untraces a method"
+  "End the trace of the message SELECTOR on the flavor FLAV-NAME."
   `(mcs-untrace ,flav-name ,selector))
 
 ;;;(export 'is-traced$method)
 (defmacro is-traced$method ((flav-name selector))
-  "untraces a method"
+  "True when the message SELECTOR is traced on the flavor FLAV-NAME."
   `(mcs-is-traced ,flav-name ,selector))
 
 ;;;(export 'compile-$flavor-$methods)
 (defmacro compile-$flavor-$methods (&rest flavors)
+  "When the compiled file is loaded, combine the methods for every message of
+FLAVORS, rather than each at its first use.  Does nothing elsewhere."
  `(eval-when (:load-toplevel)
     (combine-class-methods ,@flavors)))
 
@@ -306,11 +342,16 @@ it, as they do, or NIL when there is none."
 
 ;;;(export 'defwhopper)
 (defmacro defwhopper ((flavor-name operation) arglist &body body)
+  "Define the :AROUND method of FLAVOR-NAME for the message OPERATION.  It
+runs in place of the other methods, which it can call with CONTINUE-WHOPPER."
   `(def$method (,flavor-name :around ,operation) (,@arglist)
      ,@body))
 
 ;;;(export 'continue-whopper)
 (defmacro continue-whopper (&rest changed-args)
+  "Run the next method, in the body of a whopper or a primary method, and
+return its result.  It gets the arguments of this one, or CHANGED-ARGS if
+there are any."
   (if changed-args
     `(call-next-method-fn self class-env inst-env mcs%caller mcs%next-methods
                           (list ,@changed-args))
@@ -325,10 +366,13 @@ it, as they do, or NIL when there is none."
 
 ;;;(export '$send)
 (defmacro $send (object message &rest args)
+  "Send MESSAGE with ARGS to OBJECT, and return what its method returns."
   `(send-message ,object ,message ,@args))
 
 ;;;(export 'lexpr-$send)
 (defmacro lexpr-$send (object message &rest args)
+  "Send MESSAGE to OBJECT with ARGS, the last of which is a list of further
+arguments, as in APPLY."
   `(apply #'send-message ,object ,message ,@args))
 
 ;;; ------------------------------------------------------------------
@@ -342,15 +386,20 @@ it, as they do, or NIL when there is none."
 
 ;;;(export 'flavorp)
 (defun flavorp (object)
+  "T when the symbol OBJECT is the name of a flavor, and otherwise NIL."
   (if (and (boundp object)(typep (symbol-value object) 'mcsobject))
      (send-fast (symbol-value object) :class-p)))
 
 ;;;(export 'flavor-instancep)
 (defun flavor-instancep (object)
+  "T when OBJECT is an instance of a flavor, or a flavor itself."
   (typep object 'mcsobject))
 
 ;;;(export 'flavor-typep)
 (defun flavor-typep (object type)
+  "T when OBJECT is an instance of the flavor named TYPE or of one that
+inherits from it.  For other objects, the same as TYPEP, or NIL when TYPE
+names a flavor."
   (if (typep object 'mcsobject)
     (if (and (boundp type)
              (member (symbol-value type)
@@ -364,6 +413,8 @@ it, as they do, or NIL when there is none."
 
 ;;;(export 'flavor-type-of)
 (defun flavor-type-of (object)
+  "The name of the flavor that OBJECT is an instance of.  For other objects,
+the same as TYPE-OF."
   (if (typep object 'mcsobject)
     (mcs-slot-value (mcs-slot-value object (index-of-isit)) (index-of-name))
     (type-of object)))
@@ -372,15 +423,20 @@ it, as they do, or NIL when there is none."
 
 ;;;(export 'get-flavor-instance-slots)
 (defun get-flavor-instance-slots (instance)
+  "The names of the slots of INSTANCE, inherited ones first."
   (remove 'isit (mcs-slot-value (mcs-slot-value instance (index-of-isit))
                                 (index-of-all-slots))))
 
 ;;;(export 'symbol-value-in-$instance)
 (defmacro symbol-value-in-$instance (instance slot-name)
+  "The place of the slot of INSTANCE that is named SLOT-NAME, which is
+evaluated."
     `(slot-value ,instance ,slot-name))
 
 ;;;(export '$slot)
 (defmacro $slot (slot-name)
+  "The place of the slot of SELF that is named SLOT-NAME, which is evaluated,
+in a method body."
     `(get-slot ,slot-name))
 
 ;;; ------------------------------------------------------------------
@@ -394,12 +450,15 @@ it, as they do, or NIL when there is none."
 
 ;;;(export 'MAKE-$INSTANCE)
 (defmacro MAKE-$INSTANCE (flavor &rest initializations)
+  "Make an instance of FLAVOR, which is evaluated to a name.  INITIALIZATIONS
+are the keywords of its slots, each with a value."
   `(let ((class (symbol-value ,flavor)))
      (funcall (mcs-slot-value class (index-of-basicnew-fn))
               class ,@initializations)))
 
 ;;;(export 'make-window-or-instance)
 (defmacro make-window-or-instance (flavor &rest initializations)
+  "The same as MAKE-$INSTANCE."
   `(MAKE-$INSTANCE ,flavor ,@initializations))
 
 

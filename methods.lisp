@@ -7,6 +7,8 @@
 ;;; ------------------------------------------------------------------
 
 (defmethod (standard-class :compute-cplist) ()
+  "Set the precedence list: the class, then the lists of its superclasses one
+after the other, where a class that comes up again keeps its last place only."
   (let ((result ())
         (r-supers (reverse (mcs-get-slot inst-env (index-of-supers)))))
     (loop
@@ -19,6 +21,8 @@
                              :test #'eq))))
 
 (defmethod (standard-class :inherit-slots-with-defaults) ()
+  "Set the slots of the class's instances and their defaults, from its own
+definition and those of the classes in its precedence list."
   (let* ((own-slots-specification
           (mcs-get-slot inst-env (index-of-own-slots)))
          (slots-result (mapcar #'(lambda (el) (if (listp el) (first el) el))
@@ -44,6 +48,8 @@
           (remove-duplicates defaults-result :test #'eq :key #'car :from-end t))))
 
 (defmethod (standard-class :compute-slot-access-methods) ()
+  "Define the messages :SLOT and :SET-SLOT for each slot of the class's
+instances."
   (let* ((slots (rest (mcs-get-slot inst-env (index-of-all-slots))))
          (nr (1+ (length slots)))
          (counter (1+ (index-of-isit)))
@@ -73,6 +79,7 @@
          (setq counter (1+ counter))))))
 
 (defmethod (standard-class :compute-slot-accessor-fn) ()
+  "Compile the function from the name of a slot to its index."
   (setf (mcs-get-slot inst-env (index-of-slot-accessor-fn))
         (compile
          nil
@@ -93,11 +100,14 @@
                         slot  ',(mcs-get-slot inst-env (index-of-name)))))))))
 
 (defmethod (standard-class :extend-subclasses-of-supers) ()
+  "Add the class to the lists of subclasses of its superclasses."
   (dolist (super (mcs-get-slot inst-env (index-of-supers)))
     (setf (mcs-slot-value super (index-of-subclasses))
           (cons self (mcs-slot-value super (index-of-subclasses))))))
 
 (defmethod (standard-class :compute-basicnew-fn) (&rest keys)
+  "Compile the function that makes instances.  With KEYS, names of slots, it
+takes keywords for those only, and the other slots get their defaults."
   (let ((key-list (rest (mcs-get-slot inst-env (index-of-all-slots))))
 	(slot-list (rest (mcs-get-slot inst-env (index-of-all-slots))))
 	(keys+defaults (mcs-get-slot inst-env (index-of-all-slot-defaults))))
@@ -152,29 +162,38 @@
 ;;; ------------------------------------------------------------------
 
 (defmethod (standard-object :isit) ()
+  "The class of the instance."
   (mcs-get-slot inst-env (index-of-isit)))
 
 (defmethod (standard-object :class-name) ()
+  "The name of the class of the instance."
   (mcs-get-slot class-env (index-of-name)))
 
 (defmethod (standard-object :class-p) ()
+  "T when the instance is a class itself."
   (if (member 'supers (get-class-slot 'all-slots) :test #'eq)
     t nil))
 
 (defmethod (standard-object :metaclass-p) ()
+  "T when the instance is a class whose instances are classes."
   (if (and (member 'cplist (get-class-slot 'all-slots) :test #'eq)
            (member standard-class (mcs-get-slot inst-env (index-of-cplist))
                    :test #'eq))
     t))
 
 (defmethod (standard-object :default-handler) (&rest message)
+  "Handle MESSAGE, a selector and arguments that the instance has no method
+for: send :ERROR-HANDLER with the selector."
   (send-self :error-handler (first message)))
 
 (defmethod (standard-object :error-handler) (selector)
+  "Signal an error that names the class and the message SELECTOR."
   (error "~S can not handle this message: ~S"
          (mcs-get-slot class-env (index-of-name)) selector))
 
 (defmethod (standard-object :operation-handled-p) (operation)
+  "T when the instance has a method of any qualifier for the message
+OPERATION."
   (let ((opened (mcs-get-slot class-env (index-of-cplist))))
     (loop
       (if (null opened) (return ()))
@@ -183,6 +202,8 @@
           (return T))))))
 
 (defmethod (standard-object :send-if-handles) (operation &rest arguments)
+  "Send the instance the message OPERATION with ARGUMENTS if it has a method
+for it, and otherwise return NIL."
   (let ((opened (mcs-get-slot class-env (index-of-cplist))))
     (loop
       (if (null opened) (return ()))

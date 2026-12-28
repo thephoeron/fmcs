@@ -197,7 +197,7 @@ flavor further down the precedence gives itself."
 
 ;;; Mixins
 
-(def$flavor painted () () (:some-other-option 1) (:required-instance-variables color))
+(def$flavor painted () () :unknown (:some-other-option 1) (:required-instance-variables color))
 (def$flavor door ((color :red)) (painted))
 
 (def$method (painted :paint) ()

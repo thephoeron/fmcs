@@ -62,7 +62,7 @@
     (expect-equal '() ($send it :apropos "no such message"))))
 
 (defparameter *other-messages*
-  '(:arguments :backquote :backquoted-send :behave :quoted-data :read :write)
+  '(:add :arguments :backquote :backquoted-send :behave :quoted-data :read :write)
   "The messages of NAMED-POINT for the tests of method bodies.")
 
 (deftest protocols
@@ -101,6 +101,8 @@
 (def$method (explained :explained) ())
 (defwhopper (explained :explained) () (continue-whopper))
 (def$method (explained :before :explained) ())
+(def$method (after :before :partly) ())
+(def$method (explained :partly) ())
 
 (deftest how-messages-are-combined
     (:suite messages :claim ":HOW-COMBINED says which flavors' methods run")
@@ -109,6 +111,8 @@
                   (printed (lambda () ($send (make-$instance 'explained) :how-combined :explained))))
     (expect-equal (words "selector :SUM has combination type: FMCS::SIMPLE-METHOD-COMBINATION primary methods are defined in class: POINT")
                   (printed (lambda () ($send it :how-combined :sum))))
+    (expect-equal (words "selector :PARTLY has combination type: FMCS::DEMON-METHOD-COMBINATION before methods are defined in class: AFTER primary methods are defined in class: EXPLAINED")
+                  (printed (lambda () ($send (make-$instance 'explained) :how-combined :partly))))
     (expect-equal (words "illegal combination, missing primary method after methods are defined in class: AFTER")
                   (printed (lambda () ($send (make-$instance 'after) :how-combined :explained))))
     (expect-equal (words "no method, :default-handler is called selector :DEFAULT-HANDLER has combination type: FMCS::SIMPLE-METHOD-COMBINATION primary methods are defined in class: FMCS::STANDARD-OBJECT")

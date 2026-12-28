@@ -29,6 +29,33 @@
 
 (fmcs::defclass counted ((a 1)) () :metaclass counted-class)
 
+(fmcs::defmethod (counted :class-slots) ()
+  (list (eq (fmcs::get-class) counted)
+        (fmcs::get-class-slot 'count)
+        (fmcs::get-class-slot 'fmcs::name)
+        (eq (fmcs::get-class-slot 'fmcs::isit) counted-class)
+        (length (fmcs::get-class-slot 'fmcs::supers))
+        (length (fmcs::get-class-slot 'fmcs::cplist))
+        (length (fmcs::get-class-slot 'fmcs::all-slots))
+        (functionp (fmcs::get-class-slot 'fmcs::basicnew-fn))))
+
+(deftest slots-of-the-class
+    (:suite kernel :claim "a method of the kernel can read every slot of its class")
+  (setf (fmcs::slot-value counted 'count) 5)
+  (expect-equal '(t 5 counted t 1 2 2 t)
+                ($send (fmcs::make-instance 'counted) :class-slots)))
+
+(deftest instance-makers-with-chosen-keys
+    (:suite kernel :claim "a class asked to make its instances from some slots only takes keywords for those, and gives the rest their defaults")
+  (define '(def$flavor chosen ((a 1) (b 2) c) ()))
+  (let ((chosen (flavor 'chosen)))
+    (expect ($send chosen :compute-basicnew-fn 'c 'a))
+    (expect-equal '(5 2 6) (let ((it ($send chosen :new :a 5 :c 6)))
+                             (list ($send it :a) ($send it :b) ($send it :c))))
+    (expect-equal '(1 2 nil) (let ((it ($send chosen :new)))
+                               (list ($send it :a) ($send it :b) ($send it :c))))
+    (expect-signals error (lexpr-$send chosen :new '(:b 1)))))
+
 (deftest kernel-classes
     (:suite kernel :claim "classes, methods and instances of the kernel work without flavors")
   (let ((it (fmcs::make-instance 'plain :c 3)))

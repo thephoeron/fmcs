@@ -199,6 +199,15 @@ definition: its events in order, and its result or :ERROR."
     (expect-equal '(0 2 3 4 (:c 3)) ($send it :arguments 0 2 :c 3))
     (expect-signals error ($send it :move 1))))
 
+(def$method (named-point :add) (other)
+  (setf x (+ (fmcs::get-slot 'x) ($send other :x)))
+  (list x (symbol-value-in-$instance other 'y)))
+
+(deftest methods-use-other-objects
+    (:suite methods :claim "a method can send messages to other objects, and read slots with the kernel's own form")
+  (expect-equal '(4 7) ($send (make-$instance 'named-point :x 1) :add
+                              (make-$instance 'point :x 3 :y 7))))
+
 (def$behavior (point :x-is) (x)
   (and ($send self :isit)
        (= x ($slot 'x))))

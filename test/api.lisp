@@ -40,3 +40,37 @@
 (deftest loading-announces-fmcs
     (:suite api :claim "loading FMCS puts :FMCS on *FEATURES*")
   (expect (member :fmcs *features*)))
+
+;;; An implementation may discard docstrings, and some lose those of inline
+;;; functions and structures, so that all of them are checked on SBCL only.
+
+(defparameter *made-by-defstruct*
+  '("MCS-ENV" "MAKE-MCSOBJECT" "COPY-MCSOBJECT" "MCSOBJECT-P" "METHOD-ENTRY-P"
+    "MAKE-METHOD-ENTRY" "COPY-METHOD-ENTRY" "METHOD-ENTRY-TYPE"
+    "METHOD-ENTRY-METHODS-LIST" "METHOD-ENTRY-COMBINED-METHOD")
+  "The names of the functions that the structures of FMCS define.")
+
+(defun undocumented (symbol)
+  "What SYMBOL names that should have a docstring and has none."
+  (append (when (and (fboundp symbol)
+                     (not (member (symbol-name symbol) *made-by-defstruct* :test #'string=))
+                     (null (documentation symbol 'function)))
+            (list (list symbol 'function)))
+          (when (and (boundp symbol)
+                     (null (documentation symbol 'variable)))
+            (list (list symbol 'variable)))))
+
+(deftest everything-is-documented
+    (:suite api :claim "every macro, function, variable and structure of FMCS has a docstring")
+  (let ((missing '()))
+    (do-external-symbols (symbol '#:fmcs)
+      (setf missing (append (undocumented symbol) missing)))
+    #+sbcl
+    (do-symbols (symbol '#:fmcs)
+      (when (eq (symbol-package symbol) (find-package '#:fmcs))
+        (setf missing (union (undocumented symbol) missing :test #'equal))))
+    #+sbcl
+    (dolist (symbol '(fmcs::mcsobject fmcs::method-entry))
+      (unless (documentation symbol 'structure)
+        (push (list symbol 'structure) missing)))
+    (expect-equal '() missing)))
