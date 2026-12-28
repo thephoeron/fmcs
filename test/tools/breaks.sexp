@@ -116,7 +116,7 @@ in a method body.\"" "" "EVERYTHING-IS-DOCUMENTED")
  ("LEXPR-$SEND passes the list as one argument" "map.lisp" "`(apply #'send-message ,object ,message ,@args)"
   "`(send-message ,object ,message ,@args)" "SENDING" "DEFAULT-HANDLERS")
  ("a message to a number is an error" "core.lisp" "    (format nil \"ERROR in SEND: SEND can't be applied on ~S\" self)"
-  "    (error \"ERROR in SEND: SEND can't be applied on ~S\" self)" "SENDING-TO-OTHER-OBJECTS")
+  "    (error \"ERROR in SEND: SEND can't be applied on ~S\" self)" "SENDING-TO-OTHER-OBJECTS" "OBJECTS-OF-OTHER-KINDS")
  ("the error names no message" "methods.lisp" "(error \"~S can not handle this message: ~S\"
          (mcs-get-slot class-env (index-of-name)) selector)" "(progn selector (error \"~S can not handle this message\"
          (mcs-get-slot class-env (index-of-name))))" "UNKNOWN-MESSAGES")

@@ -37,7 +37,7 @@ FMCS follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- A test suite of 63 tests, run by GitHub Actions on SBCL, Clozure CL, ECL, ABCL,
+- A test suite of 64 tests, run by GitHub Actions on SBCL, Clozure CL, ECL, ABCL,
   Clasp, CLISP and CMUCL. `(asdf:test-system "fmcs")` runs it.
 - Tools in `test/tools/` that report the tests' coverage, check that they catch
   deliberate faults, and check the manual's examples.

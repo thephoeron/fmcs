@@ -20,6 +20,20 @@
     (:suite messages :claim "a message to anything but an instance returns a string that describes the mistake")
   (expect-equal "ERROR in SEND: SEND can't be applied on 12" ($send 12 :sum)))
 
+(deftest objects-of-other-kinds
+    (:suite messages :trials 150 :evidence (:max-failure-rate 1/50)
+     :claim "any object of Lisp's own can be sent to and asked about without an error, and is told from an instance")
+  (with-factors ((object (one-of (list nil t 'point :point 0 -1/2 1.5 #\a "" "point" '(point)
+                                       '(1 . 2) #(1 2) (make-hash-table) #'car
+                                       (find-package '#:fmcs) *standard-output*)))
+                 (selector (one-of '(:sum :isit :describe :fly nil)))
+                 (type (one-of '(list symbol number string function point named-point))))
+    (expect (stringp ($send object selector 1 2)))
+    (expect-equal nil (flavor-instancep object))
+    (expect-equal (type-of object) (flavor-type-of object))
+    (expect-equal (and (not (member type '(point named-point))) (typep object type))
+                  (flavor-typep object type))))
+
 (deftest unknown-messages
     (:suite messages :claim "a message without a method is an error that names the flavor and the message")
   (let ((text (handler-case ($send (make-$instance 'point) :fly 1 2)
