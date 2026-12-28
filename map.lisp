@@ -166,6 +166,28 @@
 ;;;(export '*redefine-warnings*)
 (defvar *redefine-warnings* nil)
 
+(defun slot-access-method-p (method-fn)
+  "True when METHOD-FN is one that FMCS made to read or set a slot."
+  (find-if #'(lambda (accessors)
+               (or (eq method-fn (car accessors))
+                   (eq method-fn (cdr accessors))))
+           standard-accessors))
+
+(defun adopt-methods (old-methods new-methods)
+  "Add the methods that were defined for a class, in the table OLD-METHODS, to
+NEW-METHODS, the table of its redefinition.  What FMCS itself had put in
+OLD-METHODS stays behind, since it fits the old definition only: the methods
+that access slots, and the combinations of methods."
+  (maphash #'(lambda (selector old-entry)
+               (dolist (method (method-entry-methods-list old-entry))
+                 (if (not (slot-access-method-p (lambda-expr-of method)))
+                   (let ((new-entry (or (gethash selector new-methods)
+                                        (setf (gethash selector new-methods)
+                                              (make-method-entry :type 'standard)))))
+                     (add-qualified-method (qualifier-of method) new-entry
+                                           (lambda-expr-of method))))))
+           old-methods))
+
 (defun redefine-class (old-class new-class)
   (let ((old-supers (mcs-slot-value old-class (index-of-supers)))
         (old-methods (mcs-slot-value old-class (index-of-methods)))
@@ -175,11 +197,7 @@
     (setf (mcs-env old-class) (mcs-env new-class))
     (setf (slot-value old-class 'cplist) new-cplist)
     (send-fast old-class :init)
-    (let ((new-methods (mcs-slot-value old-class (index-of-methods))))
-      (maphash #'(lambda (key value)
-                 (if (not (gethash key new-methods))
-                   (setf (gethash key new-methods) value)))
-             old-methods))
+    (adopt-methods old-methods (mcs-slot-value old-class (index-of-methods)))
     (if *redefine-warnings*
       (warn "~&~S has been redefined. Instances may be invalid now!" old-class))
     (redefine-subclasses old-subclasses)
@@ -250,8 +268,17 @@ NIL when it reads one as ordinary calls of functions.")
     `(defmethod (,name ,@type&selector) ,varlist ,@new-body)))
 
 ;;;(export 'undef$method)
-(defmacro undef$method ((name . type&selector)) ; for testing only
-  `(undefmethod (,name . ,type&selector)))
+(defmacro undef$method ((name . type&selector))
+  "Remove the method that DEF$METHOD, DEF$BEHAVIOR or DEFWHOPPER defined in the
+flavor NAME with the same qualifier and selector.  Return a string that names
+it, as they do, or NIL when there is none."
+  (let ((qualifier (if (second type&selector) (first type&selector) :primary))
+        (selector (if (second type&selector)
+                    (second type&selector)
+                    (first type&selector))))
+    `(if (remove-qualified-method ,name ,qualifier ,selector)
+       (format nil "~:[~S~;~S ~S~] of ~S" (second ',type&selector)
+               ,@type&selector ',name))))
 
 ;;;(export 'trace$method)
 (defmacro trace$method ((flav-name selector))

@@ -234,8 +234,11 @@
                                     method-combination-fn applicable-methods))
             (funcall method-combination-fn
                      self class-env inst-env selector applicable-methods args))
-          (standard-message-handler self class-env inst-env
-                                    :default-handler (cons selector args)))))))
+          (if (eq selector :default-handler)
+            (error "~S can not handle this message: ~S"
+                   (mcs-get-slot class-env (index-of-name)) (first args))
+            (standard-message-handler self class-env inst-env
+                                      :default-handler (cons selector args))))))))
 
 ;;; --------------------------------------------------------------------------
 ;;; Send functions and macros
@@ -388,7 +391,7 @@
 (defun modify-body (body add-parameter-list &optional result)
   (let ((f (first body))
         (r (rest body)))
-    (cond ((typep f 'string)
+    (cond ((and r (typep f 'string))
            (modify-body r add-parameter-list (list f)))
           ((and (listp f) (eq (first f) 'declare))
            (modify-body r add-parameter-list (append result (list f))))
@@ -403,8 +406,14 @@
        ,@(modify-body body add-parameter-list))))
 
 (defun REMOVE-INVALID-COMBINED-METHODS (a_class selector)
-  (let ((method-entry (gethash selector (mcs-slot-value a_class (index-of-methods)))))
-    (if method-entry (setf (method-entry-combined-method method-entry) nil)))
+  "Forget how the methods for SELECTOR combine in A_CLASS and the classes
+below it.  An entry that held nothing else is removed."
+  (let* ((methods (mcs-slot-value a_class (index-of-methods)))
+         (method-entry (gethash selector methods)))
+    (if method-entry
+      (if (method-entry-methods-list method-entry)
+        (setf (method-entry-combined-method method-entry) nil)
+        (remhash selector methods))))
   (let ((subclasses (mcs-slot-value a_class (index-of-subclasses))))
     (loop
       (if (null subclasses) (return ()))
@@ -431,6 +440,19 @@
        (remove-invalid-combined-methods ,a_class ,selector)
        (format nil "~:[~S~;~S ~S~] of ~S" (second ',qualifier-and-selector)
                ,@qualifier-and-selector ',a_class))))
+
+(defun REMOVE-QUALIFIED-METHOD (a_class qualifier selector)
+  "Remove the method of A_CLASS for QUALIFIER and SELECTOR.  Return true when
+there was one."
+  (let* ((method-entry (get-method-entry a_class selector))
+         (method (if method-entry
+                   (get-qualified-method qualifier
+                                         (method-entry-methods-list method-entry)))))
+    (when method
+      (setf (method-entry-methods-list method-entry)
+            (remove method (method-entry-methods-list method-entry) :test #'eq))
+      (remove-invalid-combined-methods a_class selector)
+      t)))
 
 ;;;------------------------------------------------------------------------
 ;;;     Basic slot access methods

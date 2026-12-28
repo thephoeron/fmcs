@@ -63,6 +63,22 @@
   (expect (not (is-traced$method (traced :down))))
   (expect (not (is-traced$method (traced :demons)))))
 
+(defwhopper (traced :wrapped) (a) (list :wrapped (continue-whopper (1+ a))))
+(def$method (traced :wrapped) (a) a)
+(def$method (traced :before :wrapped) (a) (setf n a))
+
+(deftest tracing-whoppers
+    (:suite traces :claim "tracing a message with whoppers counts them, and changes neither result nor effect")
+  (let ((it (make-$instance 'traced)) (result nil))
+    (expect (trace$method (traced :wrapped)))
+    (expect (is-traced$method (traced :wrapped)))
+    (expect-equal (words "Entering method :WRAPPED of class TRACED Executing 1 around methods Exiting method :WRAPPED of class TRACED with result: (:WRAPPED 2)")
+                  (trace-output (lambda () (setf result ($send it :wrapped 1)))))
+    (expect-equal '((:wrapped 2) 2) (list result ($send it :n)))
+    (untrace$method (traced :wrapped))
+    (expect (not (is-traced$method (traced :wrapped))))
+    (expect-equal '() (trace-output (lambda () ($send it :wrapped 1))))))
+
 (deftest tracing-unknown-messages
     (:suite traces :claim "tracing a message without a method does nothing")
   (expect (null (trace$method (traced :fly))))

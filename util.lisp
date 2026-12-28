@@ -61,6 +61,25 @@
     (decrement-indent-for-methods-trace)
     result))
 
+(defun TRACED-STANDARD-COMBINATION (self class-env inst-env selector applicable-methods args)
+  "Combine as STANDARD-METHOD-COMBINATION does, and print the call, the number
+of around methods and the result to *TRACE-OUTPUT*."
+  (let ((around-methods (around-of applicable-methods))
+        (class-name (mcs-get-slot class-env (index-of-name)))
+        result)
+    (increment-indent-for-methods-trace)
+    (format *trace-output* "~%~V@T Entering method ~S of class ~S"
+            *indent-for-methods-trace* selector class-name)
+    (format *trace-output* "~%~V@T Executing ~S around methods"
+            *indent-for-methods-trace* (length around-methods))
+    (setq result
+          (standard-method-combination self class-env inst-env selector
+                                       applicable-methods args))
+    (format *trace-output* "~%~V@T Exiting method  ~S of class ~S with result: ~S"
+            *indent-for-methods-trace* selector class-name result)
+    (decrement-indent-for-methods-trace)
+    result))
+
 ;;;(export 'MCS-TRACE)
 (defun MCS-TRACE (a_class selector)
   (let* ((class-env (mcs-env a_class))

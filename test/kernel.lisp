@@ -57,6 +57,21 @@
   (expect-signals error (fmcs::slot-value fmcs::standard-class 'no-such-slot))
   (expect-signals error (fmcs::slot-value ($send fmcs::standard-object :new) 'no-such-slot)))
 
+(defvar rootless)
+
+(deftest objects-without-a-default-handler
+    (:suite kernel :claim "an unknown message to an object without a :DEFAULT-HANDLER is an error that names the message")
+  ;; A class below nothing, which the kernel can make and flavors can't.
+  (setf rootless (fmcs::make-mcsobject :env (copy-seq (fmcs::mcs-env point))))
+  (setf (fmcs::slot-value rootless 'fmcs::cplist) (list rootless)
+        (fmcs::slot-value rootless 'fmcs::methods) (make-hash-table :test #'eq))
+  (let ((text (handler-case
+                  ($send (fmcs::make-mcsobject :env (vector rootless 0 0)) :fly 1)
+                (error (condition) (words (princ-to-string condition)))
+                (:no-error (&rest values) (declare (ignore values)) '()))))
+    (expect (find "POINT" text :test #'search))
+    (expect (find "FLY" text :test #'search))))
+
 (deftest printed-objects
     (:suite kernel :claim "an instance prints with its flavor's name, and a flavor with its own")
   (expect-equal (words "(#<mcs-instance of POINT> #<mcs-class POINT> #<mcs-class FMCS::FLAVOR-CLASS>)")
