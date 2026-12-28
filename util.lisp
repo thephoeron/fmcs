@@ -2,9 +2,6 @@
 
 (in-package :fmcs)
 
-#+sbcl
-(named-readtables:in-readtable :fare-quasiquote)
-
 ;;; --------------------------------------------------------------------------
 ;;; Trace utilities
 ;;; --------------------------------------------------------------------------
@@ -226,8 +223,5 @@
                                   :test #'char-equal) method))
                   (send-fast (get-slot 'isit) :get-protocol))
           :test #'eq))
-
-#+sbcl
-(named-readtables:in-readtable :standard)
 
 ;;; eof

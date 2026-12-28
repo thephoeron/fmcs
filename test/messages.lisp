@@ -61,10 +61,14 @@
     (expect-equal '(:label :set-label) (sort ($send it :apropos "lAbE") #'string<))
     (expect-equal '() ($send it :apropos "no such message"))))
 
+(defparameter *other-messages*
+  '(:arguments :backquote :backquoted-send :behave :quoted-data :read :write)
+  "The messages of NAMED-POINT for the tests of method bodies.")
+
 (deftest protocols
     (:suite messages :claim "a flavor lists its own messages, and with those it inherits")
   (expect-equal '(:label :name :nested :set-label :set-name :set-x :set-y :x :y)
-                (remove-if (lambda (s) (member s '(:read :write :arguments)))
+                (remove-if (lambda (s) (member s *other-messages*))
                            (sort ($send named-point :get-local-protocol) #'string<)))
   (let ((protocol ($send named-point :get-protocol)))
     (expect-equal (length protocol) (length (remove-duplicates protocol)))

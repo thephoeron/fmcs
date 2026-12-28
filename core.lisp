@@ -8,9 +8,6 @@
 ;;; Author: Harry Bretthauer
 ;;;         Juergen Kopp
 
-#+sbcl
-(named-readtables:in-readtable :fare-quasiquote)
-
 ;;; --------------------------------------------------------------------------
 ;;; Global variables
 ;;; --------------------------------------------------------------------------
@@ -395,13 +392,7 @@
            (modify-body r add-parameter-list (list f)))
           ((and (listp f) (eq (first f) 'declare))
            (modify-body r add-parameter-list (append result (list f))))
-          (t (append result
-                     #+(or :MCL :EXCL)
-                     '((declare (ignore-if-unused self class-env inst-env
-                                                  mcs%caller mcs%next-methods mcs%args)))
-                     #-(or :MCL :EXCL)
-                     add-parameter-list
-                     body)))))
+          (t (append result add-parameter-list body)))))
 
 (defun MAKE-LAMBDA-EXPR (qualifier parameter-list body)
   (let ((add-parameter-list
@@ -533,9 +524,9 @@
          (funcall (mcs-slot-value ,metaclass (index-of-basicnew-fn))
                   ,metaclass
                   :name ',a_class
-                  :supers (if ',a_list-of-superclasses
-                            (list ,@a_list-of-superclasses)
-                            (list standard-object))
+                  :supers ,(if a_list-of-superclasses
+                             `(list ,@a_list-of-superclasses)
+                             '(list standard-object))
                   :own-slots ',a_list-of-instance-variables
                   )))
 
@@ -544,9 +535,9 @@
          (funcall (mcs-slot-value ,metaclass (index-of-basicnew-fn))
                   ,metaclass
                   :name ',a_class
-                  :supers (if ',a_list-of-superclasses
-                            (list ,@a_list-of-superclasses)
-                            (list standard-class))
+                  :supers ,(if a_list-of-superclasses
+                             `(list ,@a_list-of-superclasses)
+                             '(list standard-class))
                   :own-slots ',a_list-of-instance-variables
                   )))
 
@@ -556,8 +547,5 @@
                    `(eval ,a_class))))
      (funcall (mcs-slot-value class (index-of-basicnew-fn))
               class ,@initializations)))
-
-#+sbcl
-(named-readtables:in-readtable :standard)
 
 ;;; eof

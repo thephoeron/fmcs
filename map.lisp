@@ -14,9 +14,6 @@
 ;; Mapping to the underlying Flavor System MCS
 ;;
 
-#+sbcl
-(named-readtables:in-readtable :fare-quasiquote)
-
 ;;;(export 'self)
 
 (defvar flavor-class nil)
@@ -120,9 +117,9 @@
              (funcall (mcs-slot-value flavor-class (index-of-basicnew-fn))
                       flavor-class
                       :name ',a_class
-                      :supers (if ',a_list-of-superclasses
-                                (list ,@a_list-of-superclasses)
-                                (list standard-object))
+                      :supers ,(if a_list-of-superclasses
+                                 `(list ,@a_list-of-superclasses)
+                                 '(list standard-object))
                       :own-slots ',a_list-of-instance-variables
                       :req-inst-vars ',(required-instance-variables options))))
      ; why this is compilable in the context of def-kb-configuration in GCLisp
@@ -133,9 +130,9 @@
              (send-fast (funcall (mcs-slot-value flavor-class (index-of-basicnew-fn))
                                  flavor-class
                                  :name ',a_class
-                                 :supers (if ',a_list-of-superclasses
-                                           (list ,@a_list-of-superclasses)
-                                           (list standard-object))
+                                 :supers ,(if a_list-of-superclasses
+                                            `(list ,@a_list-of-superclasses)
+                                            '(list standard-object))
                                  :own-slots ',a_list-of-instance-variables
                                  :req-inst-vars ',(required-instance-variables options))
                         :init)))
@@ -144,9 +141,9 @@
        (let ((new-class (funcall (mcs-slot-value flavor-class (index-of-basicnew-fn))
                                  flavor-class
                                  :name ',a_class
-                                 :supers (if ',a_list-of-superclasses
-                                           (list ,@a_list-of-superclasses)
-                                           (list standard-object))
+                                 :supers ,(if a_list-of-superclasses
+                                            `(list ,@a_list-of-superclasses)
+                                            '(list standard-object))
                                  :own-slots ',a_list-of-instance-variables
                                  :req-inst-vars ',(required-instance-variables options))))
          (if (flavorp ',a_class)
@@ -208,19 +205,48 @@
   `(def$flavor ,name ,instance-vars ,components ,@options))
 
 ;;; ------------------------------------------------------------------
+;;; Backquoted forms in the bodies of methods
+;;; ------------------------------------------------------------------
+
+;;; The macros below look inside the body of a method.  The reader may turn a
+;;; backquoted form into anything that evaluates to the right result (CLHS
+;;; 2.4.6).  Some implementations read it as a call of a macro of their own,
+;;; and SBCL keeps what follows a comma in objects that aren't lists, so the
+;;; body is first rewritten with those calls expanded.
+
+(defparameter *quasiquote-operator*
+  (let ((form (with-standard-io-syntax (read-from-string "`(t ,t)"))))
+    (if (and (consp form)
+             (symbolp (first form))
+             (macro-function (first form)))
+      (first form)))
+  "The macro that this implementation reads a backquoted form as a call of, or
+NIL when it reads one as ordinary calls of functions.")
+
+(defun expand-quasiquotes (form)
+  "A copy of FORM with its backquoted forms expanded, except in quoted data."
+  (cond ((atom form) form)
+        ((eq (first form) 'quote) (copy-tree form))
+        ((and *quasiquote-operator*
+              (eq (first form) *quasiquote-operator*))
+         (expand-quasiquotes (macroexpand-1 form)))
+        (t (cons (expand-quasiquotes (car form))
+                 (expand-quasiquotes (cdr form))))))
+
+;;; ------------------------------------------------------------------
 ;;; Definition forms for Demon Methods, Behaviors, and Tracing Macros
 ;;; ------------------------------------------------------------------
 
 ;;;(export 'def$method)
-(defmacro def$method ((name . type&selector) varlist . body)
+(defmacro def$method ((name . type&selector) varlist &rest body)
   (let ((new-body
          (compile-slot-references (get-all-required-slot-names (symbol-value name))
-                                  (subst-$send-self body))))
+                                  (subst-$send-self (expand-quasiquotes body)))))
   `(defmethod (,name ,@type&selector) ,varlist ,@new-body)))
 
 ;;;(export 'def$behavior)
-(defmacro def$behavior ((name . type&selector) varlist . body)
-  (let ((new-body (subst-$send-self body)))
+(defmacro def$behavior ((name . type&selector) varlist &rest body)
+  (let ((new-body (subst-$send-self (expand-quasiquotes body))))
     `(defmethod (,name ,@type&selector) ,varlist ,@new-body)))
 
 ;;;(export 'undef$method)
@@ -362,8 +388,5 @@
 ;  :operation-handled-p
 ;  :send-if-handles
 ;  :how-combined
-
-#+sbcl
-(named-readtables:in-readtable :standard)
 
 ;; eof

@@ -2,9 +2,6 @@
 
 (in-package :fmcs)
 
-#+sbcl
-(named-readtables:in-readtable :fare-quasiquote)
-
 ;;; ------------------------------------------------------------------
 ;;; Inheritance methods
 ;;; ------------------------------------------------------------------
@@ -193,8 +190,5 @@
         (if (get-method-entry a-class operation)
           (return (standard-message-handler self class-env inst-env operation
                                             arguments)))))))
-
-#+sbcl
-(named-readtables:in-readtable :standard)
 
 ;; eof

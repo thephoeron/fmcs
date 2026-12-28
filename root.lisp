@@ -2,9 +2,6 @@
 
 (in-package :fmcs)
 
-#+sbcl
-(named-readtables:in-readtable :fare-quasiquote)
-
 ;;; --------------------------------------------------------------------------
 ;;;  Hand coded object standard-class
 ;;; --------------------------------------------------------------------------
@@ -113,6 +110,3 @@
 (defmethod (standard-object :init) (&rest inits)
   (declare (ignore inits))
   self)
-
-#+sbcl
-(named-readtables:in-readtable :standard)

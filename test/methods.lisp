@@ -231,3 +231,42 @@ definition: its events in order, and its result or :ERROR."
       (dolist (selector ($send ready :get-protocol))
         (expect (combined-p selector) (string selector)))
       (expect-equal 3 ($send ($send (make-$instance 'ready) :move 1 2) :sum)))))
+
+;;; Backquoted forms, which each implementation reads in its own way
+
+(def$method (named-point :backquote) (n)
+  (setf label 'l)
+  `(x ,x (y ,y) ,@(list x n) (,(+ x n) . ,name)
+      ,(let ((inner `(,n ,label))) (reverse inner)) :end))
+
+(def$method (named-point :backquoted-send) ()
+  `(:sum ,($send self :sum) ,@($send self :nested '(1))))
+
+(def$method (named-point :quoted-data) ()
+  (list 'x '(x (y)) `(,x '(x) ,'x)))
+
+(def$behavior (named-point :behave) (x)
+  `(,x ,($slot 'x) ,@($send self :nested '(2))))
+
+(defwhopper (named-point :backquote) (n)
+  `(:whopper ,x ,@(continue-whopper n)))
+
+(deftest backquote-in-methods
+    (:suite methods :claim "a slot's name after a comma in a backquoted form reads the slot, on every implementation")
+  (let ((it (make-$instance 'named-point :x 1 :y 2 :name '(3))))
+    (expect-equal '(:whopper 1 x 1 (y 2) 1 4 (5 3) (l 4) :end) ($send it :backquote 4))
+    (expect-equal '(:sum 3 (2 1)) ($send it :backquoted-send))
+    (expect-equal '(x (x (y)) (1 '(x) x)) ($send it :quoted-data))
+    (expect-equal '(7 1 (3 1)) ($send it :behave 7))))
+
+(deftest macros-leave-their-source-alone
+    (:suite methods :claim "expanding a method's definition doesn't alter the source, and expands the same twice")
+  (dolist (form '((def$method (named-point :work) (n)
+                    (setf x (list n ($send self :sum) '($send self y) `(,x ,@y))))
+                  (def$behavior (named-point :work) (n)
+                    (list n ($send self :sum) '($send self y) `(,x ,@n)))
+                  (defwhopper (named-point :work) (n)
+                    (list x (continue-whopper n)))))
+    (let ((copy (copy-tree form)))
+      (expect-equal (macroexpand-1 form) (macroexpand-1 form))
+      (expect-equal copy form))))
