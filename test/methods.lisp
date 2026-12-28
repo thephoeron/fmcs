@@ -131,8 +131,12 @@ definition: its events in order, and its result or :ERROR."
     (define '(def$method (lower :work) () (cons :own (continue-whopper))))
     (expect-equal '((:wrapped :own 2) (2)) (list ($send lower :work) ($send upper :work)))))
 
-(deftest combinations-need-not-be-saved
-    (:suite methods :claim "sending works the same when combined methods aren't saved")
+(deftest combinations-are-saved
+    (:suite methods :claim "the first message saves how its methods combine, unless told not to, and sending works either way")
+  (give-methods 'saved *all-methods*)
+  (let ((*stops* '((:primary top))) (*events* '()))
+    ($send ($send left :new) 'saved 0)
+    (expect (fmcs::method-entry-combined-method (fmcs::get-method-entry left 'saved))))
   (let ((fmcs::*save-combined-methods* nil))
     (give-methods 'unsaved *all-methods*)
     (let ((*stops* '((:primary top))) (*events* '()))

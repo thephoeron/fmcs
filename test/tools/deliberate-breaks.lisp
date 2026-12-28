@@ -7,8 +7,8 @@
 ;;;;   sbcl --non-interactive --no-userinit --load test/tools/deliberate-breaks.lisp
 ;;;; For each fault in breaks.sexp it copies the repository, puts the fault into the
 ;;;; copy by replacing one piece of text, and runs all the tests on the copy in an
-;;;; SBCL of its own. Every test named with the fault has to be falsified there, or
-;;;; the whole run has to fail when no test is named. A last copy, without a fault,
+;;;; SBCL of its own. Every test named with the fault has to be falsified there. When
+;;;; none is named, some test has to be, or the run has to stop before its end. A last copy, without a fault,
 ;;;; has to pass, and every test has to be named with some fault. The script exits
 ;;;; with 1 otherwise. The sources are never changed.
 ;;;; To run a part, set BREAKS_PART to 1/4, 2/4 and so on.
@@ -33,21 +33,19 @@
   "A list of (DESCRIPTION FILE OLD NEW . TESTS), each a string.")
 
 (defparameter *child*
-  "(progn
-     (load (merge-pathnames \"quicklisp/setup.lisp\" (user-homedir-pathname)))
-     (push (uiop:getcwd) asdf:*central-registry*)
-     (ql:quickload \"cl-falsify\" :silent t)
-     (handler-bind ((warning (function muffle-warning)))
-       (asdf:load-system \"fmcs/test\"))
-     (dolist (name (list ~{~S~^ ~}))
-       (let ((report (sb-ext:with-timeout 60
-                       (uiop:symbol-call '#:cl-falsify '#:run
-                                         (find-symbol name '#:fmcs/test)
-                                         :seed 20261228 :print nil))))
-         (unless (uiop:symbol-call '#:cl-falsify '#:report-passed-p report)
-           (format t \"~~&FALSIFIED ~~A~~%\" name))))
-     (format t \"~~&FINISHED~~%\")
-     (uiop:quit 0))"
+  "(load (merge-pathnames \"quicklisp/setup.lisp\" (user-homedir-pathname)))
+(push (uiop:getcwd) asdf:*central-registry*)
+(ql:quickload \"cl-falsify\" :silent t)
+(handler-bind ((warning (function muffle-warning)))
+  (asdf:load-system \"fmcs/test\"))
+(dolist (name (list ~{~S~^ ~}))
+  (let ((report (sb-ext:with-timeout 60
+                  (cl-falsify:run (find-symbol name '#:fmcs/test)
+                                  :seed 20261228 :print nil))))
+    (unless (cl-falsify:report-passed-p report)
+      (format t \"~~&FALSIFIED ~~A~~%\" name))))
+(format t \"~~&FINISHED~~%\")
+(uiop:quit 0)"
   "A format string for what a child does: run the tests it names, and print
 those that are falsified.")
 
@@ -102,7 +100,8 @@ child finished."
                                           (uiop:native-namestring
                                            (merge-pathnames "cache/" directory)))
                                   "timeout" "150"
-                                  sb-ext:*runtime-pathname* "--non-interactive"
+                                  (uiop:native-namestring sb-ext:*runtime-pathname*)
+                                  "--non-interactive"
                                   "--no-userinit" "--load" "child.lisp")
                             :directory directory :output out :error-output nil
                             :ignore-error-status t))))
@@ -127,9 +126,8 @@ child finished."
 
 (defun all-tests ()
   "The names of the tests of FMCS."
-  (mapcar #'symbol-name
-          (remove-if-not (lambda (name) (eq (symbol-package name) (find-package '#:fmcs/test)))
-                         (cl-falsify:list-tests))))
+  (mapcar (lambda (test) (symbol-name (cl-falsify:test-name test)))
+          (cl-falsify:list-tests 'fmcs/test:all)))
 
 (let ((missed 0) (breaks (part-of *breaks*)))
   (flet ((miss (format &rest arguments)
@@ -138,10 +136,13 @@ child finished."
            (finish-output)))
     (loop for (description file old new . tests) in breaks
           do (handler-case
-                 (multiple-value-bind (found finished) (falsified tests file old new)
+                 (multiple-value-bind (found finished) (falsified (or tests (all-tests)) file old new)
                    (let ((quiet (set-difference tests found :test #'string=)))
-                     (cond ((and (null tests) finished) (miss "NOT FOUND: ~A" description))
-                           ((and finished quiet)
+                     (cond ((and (null tests) finished (null found))
+                            (miss "NOT FOUND: ~A" description))
+                           ((and tests (not finished))
+                            (miss "STOPPED before the end: ~A" description))
+                           (quiet
                             (miss "NOT FOUND by ~{~A~^, ~}: ~A" quiet description))
                            (t (format t "~&found by ~:[the run, which it stops~;~:*~{~A~^, ~}~]: ~A~%"
                                       (and finished found) description)
