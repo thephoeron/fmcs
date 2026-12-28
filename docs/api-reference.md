@@ -56,11 +56,15 @@ variable NAME, which `def$flavor` also declares special.
   has an effect. Any other option is ignored, without a warning.
 
 Where two flavors give the same slot a default, the one earlier in the
-[precedence list](concepts.md#flavor-classes) wins.
+[precedence list](concepts.md#flavor-classes) wins. A flavor's inherited
+slots count as its own in this. So if the list is A, B, C, where B gives the
+slot a default and A only inherits one from C, then C's default wins.
 
 Evaluating `def$flavor` again redefines the flavor in place, keeps its
-methods, and redefines its subclasses. Instances made before that keep
-their old slots; see [`*redefine-warnings*`](#redefine-warnings).
+methods, those for its slots' messages included, and redefines its
+subclasses. A slot that is gone takes its two messages with it. Instances
+made before that keep their old slots; see
+[`*redefine-warnings*`](#redefine-warnings).
 
 **Signals:** an `unbound-variable` error when a superclass isn't defined.
 
@@ -278,23 +282,24 @@ How the methods for one message combine:
    decides whether the rest runs, with
    [`continue-whopper`](#continue-whopper).
 2. `:before` methods run next, the most specific flavor's first.
-3. The most specific primary method runs, and its values are the result.
-   It can call the next one with `continue-whopper`.
+3. The most specific primary method runs, and its values are the result; only
+   the first of them, when the message has other methods too. It can call the
+   next one with `continue-whopper`.
 4. `:after` methods run last, the most specific flavor's last.
 
 What the `:before` and `:after` methods return is ignored. The documentation
-string is allowed, but isn't kept.
+string is allowed, but isn't kept. A string that is the whole body is the
+method's value. Give a method at least one form: what an empty body returns
+isn't specified.
 
 FMCS replaces slot names in the body before it is compiled, without
-analysing the code, so there are three things to avoid in it:
+analysing the code, except in data: names inside `quote`, and those without a
+comma in a backquoted form. So there are two things to watch:
 
 - **A parameter or local variable with a slot's name.** A parameter reads
   the slot instead of the argument, and a `let` binding doesn't compile.
-- **A slot's name as data in a backquoted form.** It is replaced there too.
-  Names inside `quote` are left alone.
-- **On SBCL, a slot's name after a comma,** unless the file uses the
-  readtable that [SBCL Users](basic-usage.md#sbcl-users) describes.
-  `($slot 'name)` works with or without it.
+- **The defaults of parameters.** LAMBDA-LIST isn't part of the body, so name
+  a slot there with `($slot 'name)`.
 
 **Signals:** `unbound-variable`, when the macro is expanded, if FLAVOR isn't
 defined.
@@ -345,13 +350,25 @@ Bound to the instance that received the message, in `def$method`,
 
 **Syntax:** `(undef$method (flavor [qualifier] selector))`
 
-Meant to remove a method. **It doesn't work in this version:** it expands
-into a call to `undefmethod`, which FMCS doesn't define. To replace a
-method, define it again.
+Removes the method that `def$method`, `def$behavior` or `defwhopper` defined
+in FLAVOR with the same qualifier and selector, and returns the string that
+they return. Returns `nil` when FLAVOR itself has no such method. Inherited
+methods stay, and so do FLAVOR's methods with other qualifiers. Up to version
+2.4.0 it signalled an error.
+
+To replace a method, define it again.
 
 ```lisp
-(undef$method (point :sum))
-;; signals ERROR
+(def$method (named-point :sum) () (list :named (continue-whopper)))
+=> ":SUM of NAMED-POINT"
+($send (make-$instance 'named-point :x 1 :y 2) :sum)
+=> (:NAMED 3)
+(undef$method (named-point :sum))
+=> ":SUM of NAMED-POINT"
+($send (make-$instance 'named-point :x 1 :y 2) :sum)
+=> 3
+(undef$method (named-point :sum))
+=> NIL
 (def$method (point :sum) () :replaced)
 => ":SUM of POINT"
 ($send *point* :sum)
@@ -421,11 +438,8 @@ with [`$slot`](#slot). A parameter can then have a slot's name.
 ## Traces
 
 Tracing prints each call of a message's methods to `*trace-output*`, for one
-flavor. A subclass is traced separately.
-
-**Tracing doesn't work in this version for a message with whoppers.** The
-trace can be turned on, but sending the message then signals an
-`undefined-function` error until it is turned off again.
+flavor. A subclass is traced separately. A traced message returns the first
+of its values only.
 
 ### trace$method
 
@@ -434,8 +448,8 @@ trace can be turned on, but sending the message then signals an
 **Syntax:** `(trace$method (flavor selector))`
 
 Traces SELECTOR for direct instances of FLAVOR. Neither is quoted. Returns a
-true value, or `nil` when FLAVOR has no method for SELECTOR. Defining a
-method for the message again, in FLAVOR or a superclass, ends the trace.
+true value, or `nil` when FLAVOR has no method for SELECTOR. Defining or
+removing a method for the message, in FLAVOR or a superclass, ends the trace.
 
 ```lisp
 (trace$method (point :move))
@@ -517,6 +531,15 @@ What it returns is what the sender gets.
 => ":SUM of POINT"
 ($send (make-$instance 'named-point :x 1 :y 2) :sum)
 => (:SUM 3)
+(trace$method (named-point :sum))
+=> FMCS::TRACED-STANDARD-COMBINATION
+($send (make-$instance 'named-point :x 1 :y 2) :sum)
+;; prints: Entering method :SUM of class NAMED-POINT
+;; prints: Executing 1 around methods
+;; prints: Exiting method  :SUM of class NAMED-POINT with result: (:SUM 3)
+=> (:SUM 3)
+(untrace$method (named-point :sum))
+=> FMCS::STANDARD-METHOD-COMBINATION
 ```
 
 ### continue-whopper

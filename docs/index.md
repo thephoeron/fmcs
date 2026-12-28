@@ -45,9 +45,10 @@ This manual's text was written by Claude (Anthropic), orchestrated by
 
 Copyright &copy; 1984&ndash;2026, the [FMCS Authors](https://github.com/thephoeron/fmcs#authors). Restored from the CMU AI Repository and released under the [MIT License](https://github.com/thephoeron/fmcs/blob/main/LICENSE).
 
-> **Restoration Note:** as explicitly noted in the original source-code, FMCS
-> was released by Jürgen Walther under similar terms as the X Windows System,
-> X11, and the MIT License is the closest modern, standardized FOSS equivalent.
+> **Restoration Note:** as the documents that came with BABYLON note, Jürgen
+> Walther released it, and FMCS with it, under terms similar to those of the X
+> Window System, X11. The MIT License is the closest modern, standardized FOSS
+> equivalent.
 
 Back to [//thephoeron.github.io/](https://thephoeron.github.io/)
 

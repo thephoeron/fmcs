@@ -38,6 +38,7 @@ demon, which runs before it. [Basic Usage](basic-usage.md) goes on from here.
 | `methods.lisp` | The messages that build a class, and the ones that every object answers |
 | `util.lisp` | Tracing and introspection |
 | `map.lisp` | The exported interface: flavors, demon methods, whoppers, frames and behaviors, mapped onto the kernel |
+| `test/` | The test suite, and the tools that check it and this manual |
 
 An object of any kind is a structure that holds a vector of slots, and its
 first slot holds its class. `standard-class` is an instance of itself.
@@ -60,13 +61,12 @@ restored from BABYLON's sources in the
 
 In this version:
 
-- [`undef$method`](api-reference.md#undefmethod) signals an error, because
-  the function it needs isn't defined.
-- [Tracing](api-reference.md#traces) a message that has whoppers signals an
-  error when the message is sent.
-- Backquote in method bodies needs some care on SBCL; see
-  [SBCL Users](basic-usage.md#sbcl-users).
-- There is no test suite yet.
+- Loading a compiled file again makes new flavors, where evaluating
+  `def$flavor` again redefines the old ones. Flavors from other files keep
+  inheriting from the old ones until those files are loaded again too.
+- A traced message returns the first of its values only.
+- The kernel's `fmcs::call-next-method` passes on its arguments without
+  evaluating them. `continue-whopper` evaluates them.
 
 ---
 

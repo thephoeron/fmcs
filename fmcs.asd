@@ -13,6 +13,7 @@
            "Pierre Cointe"
            "Thomas Christaller"
            "Harry Bretthauer"
+           "Eckehard Gross"
            "Jürgen Kopp")
   :maintainer "\"the Phoeron\" Colin J.E. Lupton <thephoeron@protonmail.com>"
   :mailto "thephoeron@protonmail.com"
@@ -33,7 +34,8 @@
 
 (defsystem fmcs/test
   :description "Test suite for the FMCS system."
-  :author "\"the Phoeron\" Colin J.E. Lupton <thephoeron@protonmail.com>"
+  :author "Claude (Anthropic)"
+  :maintainer "\"the Phoeron\" Colin J.E. Lupton <thephoeron@protonmail.com>"
   :mailto "thephoeron@protonmail.com"
   :homepage "https://thephoeron.github.io/fmcs/"
   :source-control (:git "https://github.com/thephoeron/fmcs.git")

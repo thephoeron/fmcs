@@ -215,16 +215,9 @@ For a macro that looks inside its body, that is a choice made by someone
 else, so a correct one has to work for every choice.
 
 FMCS shows what happens otherwise. `def$method` replaces slot names by
-walking lists, so it relies on a backquoted form being read as lists. SBCL
-reads the parts after a comma as objects of its own, and the walk goes past
-them:
-
-```lisp
-(def$method (account :report) () `(:balance ,balance))
-=> ":REPORT of ACCOUNT"
-($send (make-$instance 'account) :report)
-;; signals ERROR
-```
+walking lists. Up to version 2.4.0 it relied on a backquoted form being read
+as lists. SBCL reads the parts after a comma as objects of its own, so the
+walk went past them, and a slot's name there was an unbound variable.
 
 There are two ways to answer a demonic choice, and FMCS's users have both.
 Make the code independent of it, with `$slot`, which is a macro and doesn't
@@ -237,8 +230,17 @@ need the walk:
 => (:BALANCE 0)
 ```
 
-Or take the choice away, by reading the file with a readtable whose
-backquote is known, as [SBCL Users](basic-usage.md#sbcl-users) describes.
+Or take the choice away. Where the reader makes a macro call of a backquoted
+form, as SBCL's does, that macro has to expand into the ordinary code that
+the standard asks for. FMCS now expands such calls before it walks the body,
+so a slot's name after a comma works whatever the reader chose:
+
+```lisp
+(def$method (account :brief) () `(:balance ,balance))
+=> ":BRIEF of ACCOUNT"
+($send (make-$instance 'account) :brief)
+=> (:BALANCE 0)
+```
 
 ---
 

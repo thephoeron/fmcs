@@ -1,5 +1,6 @@
 # FMCS
 
+[![CI](https://github.com/thephoeron/fmcs/actions/workflows/ci.yml/badge.svg)](https://github.com/thephoeron/fmcs/actions/workflows/ci.yml)
 [![Quicklisp](https://quickdocs.org/badge/fmcs.svg)](https://quickdocs.org/fmcs)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
@@ -13,7 +14,7 @@ FMCS is in [Quicklisp](https://www.quicklisp.org/beta/):
 (ql:quickload "fmcs")
 ```
 
-To use it in a system of your own, add `"fmcs"` to the system's `:depends-on`. On SBCL, read [SBCL Users](#sbcl-users) first.
+To use it in a system of your own, add `"fmcs"` to the system's `:depends-on`. FMCS itself depends on nothing.
 
 Quicklisp's releases can be months apart. For changes made since the last one, clone this repository into `~/quicklisp/local-projects/`, and the same form loads your copy instead.
 
@@ -79,46 +80,36 @@ The following tasks are required to complete the restoration of FMCS:
 - [x] Translate German comments to English
 - [ ] Restore and update original documentation
 - [x] Generate API Documentation in Markdown format
-- [ ] Generate unit tests
+- [x] Generate unit tests
 
 ## Demonic Metaprogramming
 
 Demonic metaprogramming treats every choice that a metaprogram leaves open, such as which flavors a mixin ends up in, as made by an opponent: the code has to be right whichever way it goes. The manual explains the idea in [What Is Demonic Metaprogramming?](docs/demonic-metaprogramming.md), and compares FMCS with CLOS and the MOP in [FMCS vs. CLOS+MOP](docs/fmcs-vs-clos-mop.md).
 
-## SBCL Users
+## Portability
 
-For SBCL, FMCS relies on `FARE-QUASIQUOTE` to macroexpand backquote syntax in keeping with idiomatic conventions followed by all other Common Lisp implementations.
+FMCS is portable Common Lisp. [Continuous integration](https://github.com/thephoeron/fmcs/actions/workflows/ci.yml) runs its tests on Linux with the latest binary release of each of these implementations:
 
-When using FMCS for your own projects, you will need to conditionally depend on `FARE-QUASIQUOTE-EXTRAS` for SBCL in your ASDF systems, and use its named-readtable in every source-file where FMCS forms are used to ensure correct macroexpansion at every level.
+| Implementation | Version tested | Result |
+|---|---|---|
+| SBCL | 2.6.11 | all tests pass |
+| Clozure CL | 1.14 | all tests pass |
+| ECL | 21.2.1 | all tests pass |
+| ABCL | 1.9.2 | all tests pass |
+| Clasp | 3.0.1-432-g90f0ff882 (nightly) | all tests pass |
+| CLISP | 2.49.93+ | all tests pass |
+| CMUCL | 21f | all tests pass |
 
-For example, in your ASDF system definition:
+It isn't tested on LispWorks and Allegro CL yet. Up to version 2.4.0, SBCL needed `fare-quasiquote` and its readtable around FMCS forms with backquote. Since 2.4.1 it doesn't, and code that still uses them keeps working if its own system depends on `fare-quasiquote-extras`.
+
+To run the tests, which use [cl-falsify](https://github.com/thephoeron/cl-falsify):
 
 ```lisp
-(defsystem my-project
-  ...
-  :depends-on ((:feature :sbcl fare-quasiquote-extras)
-               fmcs)
-  :components ((:file "package")
-               (:file "my-project")))
+(ql:quickload "fmcs/test")
+(asdf:test-system "fmcs")
 ```
 
-And in your source-files:
-
-```lisp
-(in-package :my-project)
-
-#+sbcl
-(named-readtables:in-readtable :fare-quasiquote)
-
-...
-
-#+sbcl
-(named-readtables:in-readtable :standard)
-
-;; eof
-```
-
-Alternatively, as the documentation for `FARE-QUASIQUOTE` suggests, you can use ASDF's `:around-compile` hook to automatically wrap all source-files in the appropriate `NAMED-READTABLES:IN-READTABLE` forms.
+`test/tools/` has scripts that report their branch coverage, check that they catch deliberate faults, and check the examples in the manual.
 
 ## Authors
 
@@ -133,16 +124,19 @@ Including contributions by, and code based on the work of:
 - Eckehard Gross
 - Jürgen Kopp
 
-The usage guide in this README and the manual in `docs/` were written by
-Claude (Anthropic), orchestrated by ["the Phoeron" Colin J.E. Lupton][@thephoeron].
+The usage guide in this README, the manual in `docs/`, the test suite, and the
+changes in version 2.4.1 were written by Claude (Anthropic), orchestrated by
+["the Phoeron" Colin J.E. Lupton][@thephoeron].
 
 ## License
 
 Copyright &copy; 1984&ndash;2026, the Authors. Restored from the CMU AI Repository and released under the MIT License. Please see the [LICENSE](LICENSE) file for details.
 
-> **Restoration Note:** as explicitly noted in the original source-code, FMCS
-> was released by Jürgen Walther under similar terms as the X Windows System,
-> X11, and the MIT License is the closest modern, standardized FOSS equivalent.
+> **Restoration Note:** as the documents that came with BABYLON note, Jürgen
+> Walther released it, and FMCS with it, under terms similar to those of the X
+> Window System, X11. The MIT License is the closest modern, standardized FOSS
+> equivalent. The header of `map.lisp` gives the copyright for 1984 to 1989 to
+> the GMD, the German national research centre for computer science.
 
 [BABYLON]: https://github.com/thephoeron/babylon
 [BAPHOMET]: https://github.com/thephoeron/baphomet

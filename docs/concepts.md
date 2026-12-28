@@ -42,9 +42,10 @@ and not in `($send square :subclasses)`, where the flavor is the receiver.
 Flavors inherit slots and methods from their superclasses. FMCS puts a flavor
 and everything it inherits from in one order, its **precedence list**, most
 specific first. The list decides which primary method runs, in which order
-demons run, and whose slot default counts. It is made by taking the flavor,
-then its superclasses' lists one after another, and keeping only the last
-appearance of anything that repeats.
+demons run, and, with [one exception](api-reference.md#defflavor), whose slot
+default counts. It is made by taking the flavor, then its superclasses' lists
+one after another, and keeping only the last appearance of anything that
+repeats.
 
 This is a diamond, drawn as a Hasse diagram with the more general flavors
 higher:
