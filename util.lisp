@@ -2,23 +2,27 @@
 
 (in-package :fmcs)
 
-#+sbcl
-(named-readtables:in-readtable :fare-quasiquote)
-
 ;;; --------------------------------------------------------------------------
 ;;; Trace utilities
 ;;; --------------------------------------------------------------------------
 
-(defvar *indent-for-methods-trace* 0.)
+(defvar *indent-for-methods-trace* 0.
+  "How many columns the output of traces is indented by now.")
 (declaim (fixnum *indent-for-methods-trace*))
 
 (defun increment-indent-for-methods-trace ()
+  "Indent the output of traces by two more columns, and return the new
+indentation."
   (setq *indent-for-methods-trace* (+ (the fixnum *indent-for-methods-trace*) 2.)))
 
 (defun decrement-indent-for-methods-trace ()
+  "Indent the output of traces by two columns less, and return the new
+indentation."
   (setq *indent-for-methods-trace* (- (the fixnum *indent-for-methods-trace*) 2.)))
 
 (defun TRACED-DEMON-COMBINATION (self class-env inst-env selector applicable-methods args)
+  "Combine as DEMON-METHOD-COMBINATION does, and print the call, the numbers
+of before and after methods and the result to *TRACE-OUTPUT*."
   (let ((before-methods (before-of applicable-methods))
         (primary-methods (primary-of applicable-methods))
         (after-methods (after-of applicable-methods))
@@ -49,6 +53,8 @@
      result))
 
 (defun TRACED-SIMPLE-COMBINATION (self class-env inst-env selector applicable-methods args)
+  "Combine as SIMPLE-METHOD-COMBINATION does, and print the call and the
+result to *TRACE-OUTPUT*.  Returns one value only."
   (let ((primary-methods (primary-of applicable-methods))
         (class-name (mcs-get-slot class-env (index-of-name)))
         result)
@@ -64,8 +70,29 @@
     (decrement-indent-for-methods-trace)
     result))
 
+(defun TRACED-STANDARD-COMBINATION (self class-env inst-env selector applicable-methods args)
+  "Combine as STANDARD-METHOD-COMBINATION does, and print the call, the number
+of around methods and the result to *TRACE-OUTPUT*."
+  (let ((around-methods (around-of applicable-methods))
+        (class-name (mcs-get-slot class-env (index-of-name)))
+        result)
+    (increment-indent-for-methods-trace)
+    (format *trace-output* "~%~V@T Entering method ~S of class ~S"
+            *indent-for-methods-trace* selector class-name)
+    (format *trace-output* "~%~V@T Executing ~S around methods"
+            *indent-for-methods-trace* (length around-methods))
+    (setq result
+          (standard-method-combination self class-env inst-env selector
+                                       applicable-methods args))
+    (format *trace-output* "~%~V@T Exiting method  ~S of class ~S with result: ~S"
+            *indent-for-methods-trace* selector class-name result)
+    (decrement-indent-for-methods-trace)
+    result))
+
 ;;;(export 'MCS-TRACE)
 (defun MCS-TRACE (a_class selector)
+  "Trace the message SELECTOR for the direct instances of A_CLASS.  Return
+true, or NIL when A_CLASS has no method for it."
   (let* ((class-env (mcs-env a_class))
          (combined-method (get-combined-method selector)))
     (if combined-method
@@ -83,6 +110,8 @@
 
 ;;;(export 'MCS-UNTRACE)
 (defun MCS-UNTRACE (a_class selector)
+  "End the trace of the message SELECTOR for the direct instances of A_CLASS.
+Return true, or NIL when no combination of its methods was saved."
   (let* ((class-env (mcs-env a_class))
          (combined-method (get-combined-method selector)))
     (if combined-method
@@ -96,6 +125,8 @@
 
 ;;;(export 'MCS-IS-TRACED)
 (defun MCS-IS-TRACED (a_class selector)
+  "True when the message SELECTOR is traced for the direct instances of
+A_CLASS."
   (let* ((class-env (mcs-env a_class))
          (combined-method (get-combined-method selector)))
     (if combined-method
@@ -106,10 +137,12 @@
         (t nil)))))
 
 (defmethod (standard-class :trace-methods) (&rest selectors)
+  "Trace the messages SELECTORS for the class's direct instances."
   (dolist (selector selectors 'done)
     (mcs-trace self selector)))
 
 (defmethod (standard-class :untrace-methods) (&rest selectors)
+  "End the traces of the messages SELECTORS for the class's direct instances."
   (dolist (selector selectors 'done)
     (mcs-untrace self selector)))
 
@@ -118,6 +151,7 @@
 ;;; --------------------------------------------------------------------------
 
 (defmethod (standard-class :get-local-protocol) ()
+  "The messages that the class itself has methods for, in no particular order."
   (let ((protocol ()))
     (maphash #'(lambda (key val)
                  (if (method-entry-methods-list val)
@@ -126,6 +160,8 @@
     protocol))
 
 (defmethod (standard-class :get-protocol) ()
+  "The messages that the class has or inherits methods for, in no particular
+order."
   (let ((protocol ())
         (opened (mcs-get-slot inst-env (index-of-cplist))))
     (loop
@@ -141,6 +177,10 @@
 ;;; --------------------------------------------------------------------------
 
 (defun WHERE-METHOD-LOOKUP (class-env a_selector)
+  "Find where the methods for A_SELECTOR are defined, among the class with
+slots CLASS-ENV and those it inherits from.  Return the function that combines
+them, MISSING-PRIMARY-METHOD or NIL, and a list like the applicable methods
+with the name of the class in place of each method."
   (declare (inline GET-METHOD-ENTRY))
   (let ((r-class-precedence-list
          (reverse (mcs-get-slot class-env (index-of-cplist))))
@@ -178,6 +218,7 @@
                 (setq around-methods (cons c-class-name around-methods))))))))))
 
 (defmethod (standard-object :how-combined) (selector)
+  "Print which classes' methods run for the message SELECTOR."
   (multiple-value-bind
     (method-combination-fn where-defined-list)
     (where-method-lookup class-env selector)
@@ -204,15 +245,20 @@
                   (fourth where-defined-list)))))))
 
 (defmethod (standard-object :which-operations) ()
+  "The messages that the instance has methods for, in no particular order."
   (send-fast (get-slot 'isit) :get-protocol))
 
 (defmethod (standard-object :describe) ()
+  "Print the class of the instance and its slots, one to a line, to
+*STANDARD-OUTPUT*."
   (format t "~&~S, an object of class ~S,~% has instance variable values:~%"
           self (get-class-slot 'name))
   (dolist (ivar (get-class-slot 'all-slots))
     (format t "~%       ~S:~27T~S" ivar (slot-value self ivar))))
 
 (defmethod (standard-object :describe-short) ()
+  "Print the class of the instance and its slots, in one list, to
+*STANDARD-OUTPUT*."
   (format t "an object of class ~S with instance variable values:~%~S"
           (get-class-slot 'name)
           (rest (mapcar #'(lambda (ivar)
@@ -220,14 +266,13 @@
                   (get-class-slot 'all-slots)))))
 
 (defmethod (standard-object :apropos) (substring)
+  "The messages that the instance has methods for and that have SUBSTRING in
+their names, in either case."
   (remove nil
           (mapcar #'(lambda (method)
                       (if (search substring (string method)
                                   :test #'char-equal) method))
                   (send-fast (get-slot 'isit) :get-protocol))
           :test #'eq))
-
-#+sbcl
-(named-readtables:in-readtable :standard)
 
 ;;; eof

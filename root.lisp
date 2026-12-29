@@ -2,9 +2,6 @@
 
 (in-package :fmcs)
 
-#+sbcl
-(named-readtables:in-readtable :fare-quasiquote)
-
 ;;; --------------------------------------------------------------------------
 ;;;  Hand coded object standard-class
 ;;; --------------------------------------------------------------------------
@@ -62,12 +59,16 @@
 ;;; ---- INSTANCE CREATOR METHOD ----
 
 (defmethod (standard-class :new) (&rest inits)
+  "Make an instance of the class.  INITS are the keywords of its slots, each
+with a value."
   (apply (mcs-get-slot inst-env (index-of-basicnew-fn))
          self inits))
 
 ;;; ---- INITIALIZE METHOD ----
 
 (defmethod (standard-class :init) (&rest inits)
+  "Make the class ready for use, by the messages that build its parts, and
+return it."
   (declare (ignore inits))
   (send-self :compute-cplist)
   (send-self :inherit-slots-with-defaults)
@@ -111,8 +112,7 @@
 ;;; ---- INITIALIZE METHOD ----
 
 (defmethod (standard-object :init) (&rest inits)
+  "Do nothing with a new instance and return it.  INITS are the values of its
+slots, in order."
   (declare (ignore inits))
   self)
-
-#+sbcl
-(named-readtables:in-readtable :standard)

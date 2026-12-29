@@ -13,6 +13,7 @@
            "Pierre Cointe"
            "Thomas Christaller"
            "Harry Bretthauer"
+           "Eckehard Gross"
            "Jürgen Kopp")
   :maintainer "\"the Phoeron\" Colin J.E. Lupton <thephoeron@protonmail.com>"
   :mailto "thephoeron@protonmail.com"
@@ -21,7 +22,6 @@
   :bug-tracker "https://github.com/thephoeron/fmcs/issues"
   :license "MIT"
   :version (:read-file-form "VERSION")
-  :depends-on ((:feature :sbcl fare-quasiquote-extras))
   :serial t
   :components ((:file "package")
                (:file "core")
@@ -29,19 +29,30 @@
                (:file "methods")
                (:file "util")
                (:file "map")
-               (:file "fmcs")))
+               (:file "fmcs"))
+  :in-order-to ((test-op (test-op fmcs/test))))
 
 (defsystem fmcs/test
   :description "Test suite for the FMCS system."
-  :author "\"the Phoeron\" Colin J.E. Lupton <thephoeron@protonmail.com>"
+  :author "Claude (Anthropic)"
+  :maintainer "\"the Phoeron\" Colin J.E. Lupton <thephoeron@protonmail.com>"
   :mailto "thephoeron@protonmail.com"
   :homepage "https://thephoeron.github.io/fmcs/"
   :source-control (:git "https://github.com/thephoeron/fmcs.git")
   :bug-tracker "https://github.com/thephoeron/fmcs/issues"
   :license "MIT"
   :version (:read-file-form "VERSION")
-  :depends-on (fmcs)
+  :depends-on (fmcs "cl-falsify")
   :serial t
   :components ((:module "test"
+                :serial t
                 :components ((:file "package")
-                             (:file "suite")))))
+                             (:file "suite")
+                             (:file "api")
+                             (:file "flavors")
+                             (:file "methods")
+                             (:file "messages")
+                             (:file "traces")
+                             (:file "kernel"))))
+  :perform (test-op (op c)
+             (uiop:symbol-call '#:cl-falsify '#:test-system "FMCS/TEST:ALL")))

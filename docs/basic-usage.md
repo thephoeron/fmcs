@@ -208,9 +208,8 @@ have a slot's name:
 => FMCS::SIMPLE-METHOD-COMBINATION
 ```
 
-Don't trace a message that has whoppers: in this version, sending it then
-signals an error. To see which methods a message runs, without running them,
-send `:how-combined`, which works for whoppers too:
+To see which methods a message runs, without running them, send
+`:how-combined`:
 
 ```lisp
 ($send *capped* :how-combined :deposit)
@@ -263,58 +262,7 @@ flavors, not names:
 Don't redefine such a flavor with `def$flavor`, which makes ordinary flavors
 only.
 
-## SBCL Users
-
-`def$method` and `defwhopper` replace slot names by walking the method's
-body. On SBCL, the standard reader turns a backquoted form into objects that
-FMCS can't look inside, so a slot's name after a comma isn't replaced.
-There are two ways round it.
-
-Use `$slot` after the comma, which needs nothing else:
-
-```lisp
-(def$method (account :summary) () `(:balance ,($slot 'balance)))
-=> ":SUMMARY of ACCOUNT"
-($send *savings* :summary)
-=> (:BALANCE 110)
-```
-
-Or read the file with
-[`fare-quasiquote`](https://quickdocs.org/fare-quasiquote), which FMCS itself
-loads on SBCL. In your system definition:
-
-```lisp
-(defsystem "my-project"
-  :depends-on ((:feature :sbcl "fare-quasiquote-extras")
-               "fmcs")
-  :serial t
-  :components ((:file "package")
-               (:file "my-project")))
-```
-
-And in each source file that has backquote in its method bodies:
-
-```lisp
-(in-package #:my-project)
-
-#+sbcl
-(named-readtables:in-readtable :fare-quasiquote)
-
-(def$flavor account ((owner nil) (balance 0)) ())
-
-(def$method (account :summary) ()
-  `(:balance ,balance))
-
-#+sbcl
-(named-readtables:in-readtable :standard)
-```
-
-Either way, don't write a slot's name as plain data in the backquoted form,
-like `` `(balance ,balance) ``: it is replaced there too. Use a keyword.
-
-An `:fmcs` readtable that does this for you is planned, and isn't in this
-version.
-
+@@@
 ---
 
 Copyright &copy; 1984&ndash;2026, the [FMCS Authors](https://github.com/thephoeron/fmcs#authors). Released under the [MIT License](https://github.com/thephoeron/fmcs/blob/main/LICENSE).
