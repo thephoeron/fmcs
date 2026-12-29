@@ -88,7 +88,7 @@ Demonic metaprogramming treats every choice that a metaprogram leaves open, such
 
 ## Portability
 
-FMCS is portable Common Lisp. [Continuous integration](https://github.com/thephoeron/fmcs/actions/workflows/ci.yml) runs its tests on Linux with the latest binary release of each of these implementations:
+FMCS is portable Common Lisp. [Continuous integration](https://github.com/thephoeron/fmcs/actions/workflows/ci.yml) runs its tests on Linux with the latest binary release of each of these implementations except LispWorks:
 
 | Implementation | Version tested | Result |
 |---|---|---|
@@ -99,8 +99,9 @@ FMCS is portable Common Lisp. [Continuous integration](https://github.com/thepho
 | Clasp | 3.0.1-432-g90f0ff882 (nightly) | all tests pass |
 | CLISP | 2.49.93+ | all tests pass |
 | CMUCL | 21f | all tests pass |
+| LispWorks | 8.1.2, on Windows | all tests pass |
 
-It isn't tested on LispWorks and Allegro CL yet. Up to version 2.4.0, SBCL needed `fare-quasiquote` and its readtable around FMCS forms with backquote. Since 2.4.1 it doesn't, and code that still uses them keeps working if its own system depends on `fare-quasiquote-extras`.
+Continuous integration doesn't cover LispWorks, whose tests were run by hand on 2026-12-29. FMCS isn't tested on Allegro CL yet. Up to version 2.4.0, SBCL needed `fare-quasiquote` and its readtable around FMCS forms with backquote. Since 2.4.1 it doesn't, and code that still uses them keeps working if its own system depends on `fare-quasiquote-extras`.
 
 To run the tests, which use [cl-falsify](https://github.com/thephoeron/cl-falsify):
 
